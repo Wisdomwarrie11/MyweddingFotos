@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "WeddingConfig": {
+      "title": "WeddingConfig",
+      "description": "Configuration and editorial details for the wedding celebration.",
+      "type": "object",
+      "properties": {
+        "coupleNames": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "weddingDate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "venue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "welcomeNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "publicTag": {
+          "type": "string",
+          "enum": ["main-wedding"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "coupleNames",
+        "weddingDate",
+        "venue",
+        "welcomeNote",
+        "publicTag",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "WeddingPhoto": {
+      "title": "WeddingPhoto",
+      "description": "Metadata for a wedding photo stored in Cloudinary.",
+      "type": "object",
+      "properties": {
+        "weddingId": {
+          "type": "string",
+          "enum": ["main-wedding"]
+        },
+        "cloudinaryUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://res\\.cloudinary\\.com/.*$"
+        },
+        "cloudinaryPublicId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256,
+          "pattern": "^[a-zA-Z0-9_\\-/]+$"
+        },
+        "uploaderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "guestRelation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "moment": {
+          "type": "string",
+          "enum": [
+            "Ceremony",
+            "Cocktail Hour",
+            "Dinner & Toasts",
+            "Dance Floor",
+            "Candid & Portraits"
+          ]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "takenVia": {
+          "type": "string",
+          "enum": ["camera", "upload"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "weddingId",
+        "cloudinaryUrl",
+        "cloudinaryPublicId",
+        "uploaderUid",
+        "guestName",
+        "guestRelation",
+        "caption",
+        "moment",
+        "featured",
+        "width",
+        "height",
+        "takenVia",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeddingGuest": {
+      "title": "WeddingGuest",
+      "description": "Public guestbook entry and celebration note from an attending wedding guest.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weddingId": {
+          "type": "string",
+          "enum": ["main-wedding"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "relation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "wish": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "photoCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "weddingId",
+        "displayName",
+        "relation",
+        "wish",
+        "photoCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized couple/host UID allowed to curate, edit, and remove any wedding photo.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["couple"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/WeddingConfig" },
+      "description": "Wedding celebration header details (couple names, date, venue, welcome note)."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/WeddingPhoto" },
+      "description": "Wedding photos uploaded by guests (image files stored in Cloudinary, metadata in Firestore)."
+    },
+    "/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/WeddingGuest" },
+      "description": "Attending wedding guests and their celebration notes for the couple."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Co-host / couple administrator registry."
+    }
+  }
+}

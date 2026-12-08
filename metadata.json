@@ -1,0 +1,6 @@
+{
+  "name": "Evermore Wedding Album",
+  "description": "An editorial QR wedding photo gallery where guests snap or upload wedding photos straight to Cloudinary and share memories with the couple.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
