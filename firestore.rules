@@ -105,11 +105,9 @@ service cloud.firestore {
         data.guestRelation is string && data.guestRelation.size() <= 80 &&
         data.caption is string && data.caption.size() <= 300 &&
         data.moment is string && data.moment in [
-          'Ceremony',
-          'Cocktail Hour',
-          'Dinner & Toasts',
-          'Dance Floor',
-          'Candid & Portraits'
+          'Church',
+          'Reception',
+          'After Party'
         ] &&
         data.featured is bool &&
         data.width is number && data.width >= 1 && data.width <= 20000 &&

@@ -1,18 +1,14 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type WeddingMoment =
-  | 'Ceremony'
-  | 'Cocktail Hour'
-  | 'Dinner & Toasts'
-  | 'Dance Floor'
-  | 'Candid & Portraits';
+  | 'Church'
+  | 'Reception'
+  | 'After Party';
 
 export const WEDDING_MOMENTS: WeddingMoment[] = [
-  'Ceremony',
-  'Cocktail Hour',
-  'Dinner & Toasts',
-  'Dance Floor',
-  'Candid & Portraits',
+  'Church',
+  'Reception',
+  'After Party',
 ];
 
 export interface WeddingConfig {
@@ -26,7 +22,7 @@ export interface WeddingConfig {
 }
 
 export const DEFAULT_WEDDING_CONFIG: Omit<WeddingConfig, 'updatedBy' | 'updatedAt'> = {
-  coupleNames: 'Our Wedding Album',
+  coupleNames: 'Mercy & Boma',
   weddingDate: '',
   venue: '',
   welcomeNote:

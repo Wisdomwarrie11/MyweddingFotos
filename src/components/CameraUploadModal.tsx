@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Camera,
   Check,
   Grid3X3,
@@ -35,6 +36,7 @@ interface CameraUploadModalProps {
   isOpen: boolean;
   initialMode: 'camera' | 'upload';
   user: User | null;
+  authError: string | null;
   cloudinaryStatus: CloudinaryStatus;
   onSignIn: () => Promise<void>;
   onClose: () => void;
@@ -45,21 +47,25 @@ export function CameraUploadModal({
   isOpen,
   initialMode,
   user,
+  authError,
   cloudinaryStatus,
   onSignIn,
   onClose,
   onUploaded,
 }: CameraUploadModalProps) {
-  const [mode, setMode] = useState<'camera' | 'upload'>(initialMode);
+  const [step, setStep] = useState<'camera' | 'details'>(
+    initialMode === 'camera' ? 'camera' : 'details',
+  );
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [showGrid, setShowGrid] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [flashEffect, setFlashEffect] = useState(false);
 
   const [queue, setQueue] = useState<QueuedPhoto[]>([]);
   const [guestName, setGuestName] = useState('');
   const [guestRelation, setGuestRelation] = useState('');
-  const [moment, setMoment] = useState<WeddingMoment>('Ceremony');
+  const [moment, setMoment] = useState<WeddingMoment>('Church');
   const [caption, setCaption] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
@@ -71,7 +77,7 @@ export function CameraUploadModal({
 
   useEffect(() => {
     if (isOpen) {
-      setMode(initialMode);
+      setStep(initialMode === 'camera' ? 'camera' : 'details');
       setGlobalError(null);
       if (user?.displayName && !guestName) {
         setGuestName(user.displayName);
@@ -96,7 +102,7 @@ export function CameraUploadModal({
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError(
-        'Live camera access is unavailable in this browser. Switch to Upload Photos to choose from your device or native camera.',
+        'Camera access is not supported in this browser. You can still upload photos from your device.',
       );
       return;
     }
@@ -118,13 +124,13 @@ export function CameraUploadModal({
       setCameraReady(true);
     } catch {
       setCameraError(
-        'Camera permission was declined or no camera was detected. You can enable camera access in browser settings or upload pictures from your device.',
+        'Camera permission was declined or no camera was detected. Allow camera access in your browser or upload photos from your device.',
       );
     }
   }, [facingMode, stopCameraStream]);
 
   useEffect(() => {
-    if (isOpen && mode === 'camera') {
+    if (isOpen && step === 'camera') {
       void startCameraStream();
     } else {
       stopCameraStream();
@@ -132,7 +138,7 @@ export function CameraUploadModal({
     return () => {
       stopCameraStream();
     };
-  }, [isOpen, mode, startCameraStream, stopCameraStream]);
+  }, [isOpen, step, startCameraStream, stopCameraStream]);
 
   useEffect(() => {
     return () => {
@@ -155,6 +161,9 @@ export function CameraUploadModal({
   const handleCapturePhoto = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    setFlashEffect(true);
+    window.setTimeout(() => setFlashEffect(false), 140);
 
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
@@ -196,7 +205,7 @@ export function CameraUploadModal({
       file.type.startsWith('image/'),
     );
     if (imageFiles.length === 0) {
-      setGlobalError('Please select valid image files (JPEG, PNG, HEIC, or WebP).');
+      setGlobalError('Please select valid image files.');
       return;
     }
 
@@ -239,7 +248,7 @@ export function CameraUploadModal({
 
     const pendingItems = queue.filter((item) => item.status !== 'done');
     if (pendingItems.length === 0) {
-      setGlobalError('Capture or select at least one photo to share.');
+      setGlobalError('Take or select at least one photo to share.');
       return;
     }
 
@@ -302,6 +311,187 @@ export function CameraUploadModal({
     }
   };
 
+  if (step === 'camera') {
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-black w-screen h-dvh flex flex-col overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Full screen wedding camera"
+      >
+        {cameraError ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-zinc-950">
+            <Camera className="w-10 h-10 text-zinc-400 mb-4" />
+            <p className="text-sm text-zinc-200 max-w-sm leading-relaxed mb-6">
+              {cameraError}
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-lg border border-zinc-700 text-zinc-200 text-xs font-medium hover:bg-zinc-900 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep('details')}
+                className="px-4 py-2.5 rounded-lg bg-white text-zinc-900 text-xs font-medium hover:bg-zinc-100 cursor-pointer"
+              >
+                Upload from Phone
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className={`absolute inset-0 w-full h-full object-cover ${
+                facingMode === 'user' ? '-scale-x-100' : ''
+              }`}
+            />
+
+            {flashEffect && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-white/75 transition-opacity"
+              />
+            )}
+
+            {showGrid && cameraReady && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3"
+              >
+                <div className="border-r border-b border-white/20" />
+                <div className="border-r border-b border-white/20" />
+                <div className="border-b border-white/20" />
+                <div className="border-r border-b border-white/20" />
+                <div className="border-r border-b border-white/20" />
+                <div className="border-b border-white/20" />
+                <div className="border-r border-white/20" />
+                <div className="border-r border-white/20" />
+                <div />
+              </div>
+            )}
+
+            {/* Top Floating Controls */}
+            <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 pt-4 pb-8 bg-gradient-to-b from-black/70 via-black/30 to-transparent">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close camera"
+                  className="w-11 h-11 rounded-full bg-black/45 text-white flex items-center justify-center hover:bg-black/70 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep('details')}
+                  className="px-3.5 py-2.5 rounded-full bg-black/45 text-white text-xs font-medium hover:bg-black/70 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                  Upload File
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGrid((prev) => !prev)}
+                  aria-label="Toggle framing grid"
+                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    showGrid
+                      ? 'bg-white/25 text-white'
+                      : 'bg-black/45 text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  <Grid3X3 className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFacingMode((prev) =>
+                      prev === 'environment' ? 'user' : 'environment',
+                    )
+                  }
+                  aria-label="Switch front or rear camera"
+                  className="w-11 h-11 rounded-full bg-black/45 text-white flex items-center justify-center hover:bg-black/70 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom Floating Tray & Shutter */}
+            <div className="relative z-10 mt-auto px-4 sm:px-8 pt-10 pb-8 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex flex-col gap-5">
+              {queue.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-2xl mx-auto w-full justify-center">
+                  {queue.map((item) => (
+                    <div
+                      key={item.id}
+                      className="relative w-14 h-14 rounded-lg overflow-hidden border border-white/40 shrink-0"
+                    >
+                      <img
+                        src={item.previewUrl}
+                        alt="Captured shot"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeQueuedPhoto(item.id)}
+                        aria-label="Remove shot"
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between max-w-md mx-auto w-full">
+                <div className="w-28 flex justify-start">
+                  {queue.length > 0 && (
+                    <span className="text-xs font-medium text-white/90 font-mono tabular-nums">
+                      {queue.length} taken
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCapturePhoto}
+                  disabled={!cameraReady}
+                  aria-label="Take photo"
+                  className="w-20 h-20 rounded-full bg-white border-4 border-white/40 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer disabled:opacity-40 shrink-0"
+                >
+                  <span className="w-15 h-15 rounded-full border-2 border-zinc-300" />
+                </button>
+
+                <div className="w-28 flex justify-end">
+                  {queue.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStep('details')}
+                      className="px-4 py-2.5 rounded-full bg-white text-zinc-900 text-xs font-semibold hover:bg-zinc-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      Next
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 bg-zinc-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
@@ -316,14 +506,14 @@ export function CameraUploadModal({
               Share Photos
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Take a picture now or choose photos from your phone
+              Choose photos from your phone or switch to full-screen camera
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isUploading}
-            aria-label="Close capture studio"
+            aria-label="Close upload modal"
             className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
@@ -332,162 +522,60 @@ export function CameraUploadModal({
 
         <div className="grid grid-cols-1 lg:grid-cols-12">
           <div className="lg:col-span-7 p-6 bg-zinc-50 border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col gap-4">
-            <div className="flex items-center gap-1 p-1 bg-zinc-200/70 rounded-lg w-fit">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setMode('camera')}
-                className={`px-3.5 py-2 text-xs font-medium rounded-md flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  mode === 'camera'
-                    ? 'bg-white text-zinc-900 shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
+                onClick={() => setStep('camera')}
+                className="px-3.5 py-2 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
-                Camera
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('upload')}
-                className={`px-3.5 py-2 text-xs font-medium rounded-md flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  mode === 'upload'
-                    ? 'bg-white text-zinc-900 shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                <ImagePlus className="w-4 h-4" />
-                Upload
+                Open Full-Screen Camera
               </button>
             </div>
 
-            {mode === 'camera' ? (
-              <div className="relative rounded-xl overflow-hidden bg-zinc-950 aspect-4/3 flex items-center justify-center">
-                {cameraError ? (
-                  <div className="p-6 text-center max-w-sm">
-                    <Camera className="w-8 h-8 text-zinc-400 mx-auto mb-3" />
-                    <p className="text-sm text-zinc-200 leading-relaxed mb-4">
-                      {cameraError}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setMode('upload')}
-                      className="px-4 py-2 rounded-lg bg-white text-zinc-900 text-xs font-medium hover:bg-zinc-100 transition-colors cursor-pointer"
-                    >
-                      Choose from Device
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <video
-                      ref={videoRef}
-                      playsInline
-                      muted
-                      className={`w-full h-full object-cover ${
-                        facingMode === 'user' ? '-scale-x-100' : ''
-                      }`}
-                    />
-                    {showGrid && cameraReady && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3"
-                      >
-                        <div className="border-r border-b border-white/20" />
-                        <div className="border-r border-b border-white/20" />
-                        <div className="border-b border-white/20" />
-                        <div className="border-r border-b border-white/20" />
-                        <div className="border-r border-b border-white/20" />
-                        <div className="border-b border-white/20" />
-                        <div className="border-r border-white/20" />
-                        <div className="border-r border-white/20" />
-                        <div />
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/75 via-black/35 to-transparent flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => setShowGrid((prev) => !prev)}
-                        aria-label="Toggle framing grid"
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                          showGrid
-                            ? 'bg-white/25 text-white'
-                            : 'bg-black/40 text-zinc-300 hover:text-white'
-                        }`}
-                      >
-                        <Grid3X3 className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleCapturePhoto}
-                        disabled={!cameraReady}
-                        aria-label="Take photo"
-                        className="w-14 h-14 rounded-full bg-white border-4 border-zinc-300 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer disabled:opacity-40"
-                      >
-                        <span className="w-10 h-10 rounded-full bg-zinc-900/5 border border-zinc-300" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFacingMode((prev) =>
-                            prev === 'environment' ? 'user' : 'environment',
-                          )
-                        }
-                        aria-label="Switch front or rear camera"
-                        className="w-10 h-10 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  addFilesToQueue(e.dataTransfer.files);
-                }}
-                className={`rounded-xl border-2 border-dashed aspect-4/3 flex flex-col items-center justify-center p-6 text-center transition-colors ${
-                  isDragging
-                    ? 'border-zinc-900 bg-zinc-100'
-                    : 'border-zinc-300 bg-white'
-                }`}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                addFilesToQueue(e.dataTransfer.files);
+              }}
+              className={`rounded-xl border-2 border-dashed aspect-4/3 flex flex-col items-center justify-center p-6 text-center transition-colors ${
+                isDragging
+                  ? 'border-zinc-900 bg-zinc-100'
+                  : 'border-zinc-300 bg-white'
+              }`}
+            >
+              <Upload className="w-8 h-8 text-zinc-500 mb-3" />
+              <p className="font-display text-lg text-zinc-900 mb-1">
+                Drop your photos here
+              </p>
+              <p className="text-xs text-zinc-500 max-w-xs mb-5">
+                Select as many pictures as you took during the celebration.
+              </p>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors cursor-pointer"
               >
-                <Upload className="w-8 h-8 text-zinc-500 mb-3" />
-                <p className="font-display text-lg text-zinc-900 mb-1">
-                  Drop your photos here
-                </p>
-                <p className="text-xs text-zinc-500 max-w-xs mb-5">
-                  Select as many pictures as you took during the celebration.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors cursor-pointer"
-                  >
-                    Select Photos
-                  </button>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    addFilesToQueue(e.target.files);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
-            )}
+                Select Photos
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  addFilesToQueue(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </div>
 
             {queue.length > 0 && (
               <div>
@@ -560,11 +648,11 @@ export function CameraUploadModal({
           >
             <div className="space-y-4">
               {!user && (
-                <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200">
-                  <p className="text-xs font-medium text-zinc-900 mb-1">
+                <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+                  <p className="text-xs font-medium text-zinc-900">
                     Sign in to share
                   </p>
-                  <p className="text-xs text-zinc-600 leading-relaxed mb-3">
+                  <p className="text-xs text-zinc-600 leading-relaxed">
                     Sign in with Google so the couple sees who took each photo.
                   </p>
                   <button
@@ -574,12 +662,27 @@ export function CameraUploadModal({
                   >
                     Sign in with Google
                   </button>
+                  {authError && (
+                    <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5 space-y-1.5">
+                      <p>{authError}</p>
+                      {typeof window !== 'undefined' && window.self !== window.top && (
+                        <a
+                          href={window.location.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block font-medium underline"
+                        >
+                          Open in full browser tab
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
               {!cloudinaryStatus.configured && (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-                  Photo uploads are not enabled yet. Please ask the couple to finish photo storage setup.
+                  Photo uploads are not enabled yet. Please ask the couple to finish setup.
                 </div>
               )}
 
@@ -607,7 +710,7 @@ export function CameraUploadModal({
                   htmlFor="guest-relation"
                   className="block text-xs font-medium text-zinc-700 mb-1.5"
                 >
-                  How you know the couple (optional)
+                  How you know Mercy & Boma (optional)
                 </label>
                 <input
                   id="guest-relation"
@@ -625,7 +728,7 @@ export function CameraUploadModal({
                   htmlFor="photo-moment"
                   className="block text-xs font-medium text-zinc-700 mb-1.5"
                 >
-                  Moment
+                  Category
                 </label>
                 <select
                   id="photo-moment"

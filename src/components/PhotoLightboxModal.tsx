@@ -50,7 +50,7 @@ export function PhotoLightboxModal({
   const [guestName, setGuestName] = useState('');
   const [guestRelation, setGuestRelation] = useState('');
   const [caption, setCaption] = useState('');
-  const [moment, setMoment] = useState<WeddingMoment>('Ceremony');
+  const [moment, setMoment] = useState<WeddingMoment>('Church');
   const [featured, setFeatured] = useState(false);
 
   useEffect(() => {

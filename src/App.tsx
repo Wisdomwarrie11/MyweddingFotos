@@ -72,6 +72,7 @@ export default function App() {
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (message: string) => {
@@ -91,6 +92,9 @@ export default function App() {
       setIsAdmin(
         Boolean(nextUser && nextUser.email === ADMIN_EMAIL && nextUser.emailVerified),
       );
+      if (nextUser) {
+        setAuthError(null);
+      }
       setAuthReady(true);
     });
     return unsubscribe;
@@ -172,12 +176,30 @@ export default function App() {
   }, [authReady]);
 
   const handleSignIn = async () => {
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
       showToast('Signed in.');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Sign-in was cancelled.';
-      showToast(message);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      const rawMessage = err instanceof Error ? err.message : 'Sign-in failed.';
+
+      if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Your browser blocked the Google sign-in popup. Allow popups or open this site in a full browser tab to sign in.',
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${window.location.hostname}" is not authorized in Firebase Authentication yet.`,
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Sign-in window was closed before finishing. Try again or open in a full tab.');
+      } else {
+        setAuthError(code ? `${code}: ${rawMessage}` : rawMessage);
+      }
     }
   };
 
@@ -260,7 +282,7 @@ export default function App() {
             href="#top"
             className="font-display text-xl tracking-tight text-zinc-900 whitespace-nowrap shrink-0"
           >
-            Evermore
+            Mercy&amp;Boma&apos;027
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-600">
@@ -338,43 +360,61 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="pt-5 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-4">
-                {user ? (
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600">
-                    <span className="font-medium text-zinc-900">
-                      {user.displayName || user.email}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleSignOut()}
-                      className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 underline underline-offset-2 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Sign out
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-xs text-zinc-600">
-                    <button
-                      type="button"
-                      onClick={() => void handleSignIn()}
-                      className="font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-700 cursor-pointer"
-                    >
-                      Sign in with Google
-                    </button>
-                    <span>to share or manage photos</span>
-                  </div>
-                )}
+              <div className="pt-5 border-t border-zinc-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  {user ? (
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600">
+                      <span className="font-medium text-zinc-900">
+                        {user.displayName || user.email}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSignOut()}
+                        className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 underline underline-offset-2 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        Sign out
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs text-zinc-600">
+                      <button
+                        type="button"
+                        onClick={() => void handleSignIn()}
+                        className="font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-700 cursor-pointer"
+                      >
+                        Sign in with Google
+                      </button>
+                      <span>to share or manage photos</span>
+                    </div>
+                  )}
 
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setSettingsModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 cursor-pointer"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    Edit Wedding Info
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 cursor-pointer"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      Edit Wedding Info
+                    </button>
+                  )}
+                </div>
+
+                {authError && (
+                  <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3 space-y-1.5">
+                    <p>{authError}</p>
+                    {typeof window !== 'undefined' && window.self !== window.top && (
+                      <a
+                        href={window.location.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block font-medium underline"
+                      >
+                        Open in full browser tab
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -706,6 +746,7 @@ export default function App() {
         isOpen={uploadModalOpen}
         initialMode={uploadModalMode}
         user={user}
+        authError={authError}
         cloudinaryStatus={cloudinaryStatus}
         onSignIn={handleSignIn}
         onClose={() => setUploadModalOpen(false)}
